@@ -121,3 +121,43 @@ def load_config(
         calibration_path=cp,
         risk_path=rp,
     )
+
+
+# --------------------------------------------------------------------------- camera-view profiles
+VIEWS_DIR = CONFIG_DIR / "views"
+
+
+def view_profile_path(source) -> Optional[Path]:
+    """``config/views/<video stem>.yaml`` if it exists for this video file, else None."""
+    if not isinstance(source, (str, Path)) or str(source).strip().lstrip("-").isdigit():
+        return None
+    p = VIEWS_DIR / f"{Path(str(source)).stem}.yaml"
+    return p if p.exists() else None
+
+
+def apply_view_profile(cfg: AppConfig, source) -> Optional[Path]:
+    """Point ``cfg`` at the zones, calibration and detector settings recorded for one camera view.
+
+    A profile is a small YAML file named after the video, for example::
+
+        zones_file: config/real/pexels_4834901.zones.json
+        calibration_file: config/real/pexels_4834901.calibration.json
+        detector: {zoom_crossing: true}
+
+    Videos without a profile keep the site configuration. Returns the profile path, or None.
+    """
+    path = view_profile_path(source)
+    if path is None:
+        return None
+    prof = load_yaml(path)
+    if prof.get("zones_file"):
+        cfg.zones_path = resolve_path(prof["zones_file"])
+        cfg.zones = load_json(cfg.zones_path)
+    if prof.get("calibration_file"):
+        cfg.calibration_path = resolve_path(prof["calibration_file"])
+        cfg.calibration = load_json(cfg.calibration_path)
+    if prof.get("detector"):
+        cfg.settings["detector"] = deep_merge(cfg.settings.get("detector", {}), prof["detector"])
+    if prof.get("risk"):
+        cfg.risk = deep_merge(cfg.risk, prof["risk"])
+    return path

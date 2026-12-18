@@ -12,13 +12,13 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
 from ..config import resolve_path
 from ..types import Detection
-from .class_filter import ClassFilter
+from .class_filter import ClassFilter, suppress_riders
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +42,8 @@ class YoloDetector(BaseDetector):
     name = "yolo"
 
     def __init__(self, model: str = "yolov8n.pt", confidence: float = 0.35, iou: float = 0.5, image_size: int = 640,
-                 device: str = "cpu", class_map: Optional[Dict[str, str]] = None):
+                 device: str = "cpu", class_map: Optional[Dict[str, str]] = None,
+                 zoom_regions: Optional[List[Tuple[int, int, int, int]]] = None, suppress_rider_persons: bool = True):
         try:
             from ultralytics import YOLO  # imported lazily: heavy dependency
         except ImportError as exc:  # pragma: no cover - environment dependent
@@ -68,6 +69,8 @@ class YoloDetector(BaseDetector):
         self.image_size = image_size
         self.device = device
         self.filter = ClassFilter(class_map, min_confidence=confidence)
+        self.zoom_regions = [tuple(int(v) for v in r) for r in (zoom_regions or [])]
+        self.suppress_rider_persons = suppress_rider_persons
         names = self.model.names
         wanted = set(self.filter.class_map)
         self.class_ids = [i for i, n in names.items() if n in wanted]
@@ -75,21 +78,68 @@ class YoloDetector(BaseDetector):
         if missing:
             raise DetectorError(f"Model does not provide classes: {sorted(missing)}")
 
-    def detect(self, frame: np.ndarray, frame_index: int) -> List[Detection]:
-        res = self.model.predict(frame, conf=self.confidence, iou=self.iou, imgsz=self.image_size,
+    def _predict(self, img: np.ndarray, dx: int = 0, dy: int = 0) -> List[Detection]:
+        res = self.model.predict(img, conf=self.confidence, iou=self.iou, imgsz=self.image_size,
                                  device=self.device, classes=self.class_ids, verbose=False)[0]
-        names = res.names
         dets: List[Detection] = []
         if res.boxes is not None and len(res.boxes):
             xyxy = res.boxes.xyxy.cpu().numpy()
             conf = res.boxes.conf.cpu().numpy()
             cls = res.boxes.cls.cpu().numpy().astype(int)
             for b, c, k in zip(xyxy, conf, cls):
-                dets.append(Detection(names[int(k)], float(c), tuple(float(v) for v in b)))
-        return self.filter.apply(dets)
+                dets.append(Detection(res.names[int(k)], float(c),
+                                      (float(b[0]) + dx, float(b[1]) + dy, float(b[2]) + dx, float(b[3]) + dy)))
+        return dets
+
+    def detect(self, frame: np.ndarray, frame_index: int) -> List[Detection]:
+        dets = self._predict(frame)
+        if self.zoom_regions:
+            # Extra passes over enlarged crops (e.g. the crossing band) so small, distant
+            # pedestrians and riders are found; boxes are merged with class-wise NMS.
+            h, w = frame.shape[:2]
+            for x1, y1, x2, y2 in self.zoom_regions:
+                x1, y1, x2, y2 = max(0, x1), max(0, y1), min(w, x2), min(h, y2)
+                if x2 - x1 >= 16 and y2 - y1 >= 16:
+                    dets += self._predict(frame[y1:y2, x1:x2], x1, y1)
+            dets = _merge(dets, self.iou)
+        dets = self.filter.apply(dets)
+        return suppress_riders(dets) if self.suppress_rider_persons else dets
 
     def describe(self) -> str:
-        return f"Ultralytics YOLO ({Path(self.weights).name}, conf>={self.confidence}, imgsz={self.image_size}, {self.device})"
+        zoom = f", zoom regions={len(self.zoom_regions)}" if self.zoom_regions else ""
+        return (f"Ultralytics YOLO ({Path(self.weights).name}, conf>={self.confidence}, imgsz={self.image_size}, "
+                f"{self.device}{zoom})")
+
+
+def _merge(dets: List[Detection], iou: float) -> List[Detection]:
+    """Class-wise non-maximum suppression over detections from several passes."""
+    import cv2
+
+    out: List[Detection] = []
+    for cls in {d.class_name for d in dets}:
+        group = [d for d in dets if d.class_name == cls]
+        boxes = [[d.bbox_xyxy[0], d.bbox_xyxy[1], d.bbox_xyxy[2] - d.bbox_xyxy[0], d.bbox_xyxy[3] - d.bbox_xyxy[1]]
+                 for d in group]
+        keep = cv2.dnn.NMSBoxes(boxes, [d.confidence for d in group], 0.0, iou)
+        out += [group[int(i)] for i in np.array(keep).flatten()]
+    return out
+
+
+def zoom_regions_for(cfg: Dict, zones_cfg: Optional[Dict], frame_size) -> List[Tuple[int, int, int, int]]:
+    """Explicit ``detector.zoom_regions`` or, with ``zoom_crossing: true``, a box around the
+    crossing and waiting areas padded by ``zoom_padding`` x its height (camera-view specific)."""
+    if cfg.get("zoom_regions"):
+        return [tuple(r) for r in cfg["zoom_regions"]]
+    if not cfg.get("zoom_crossing") or not zones_cfg or not frame_size:
+        return []
+    from ..geometry.zones import CrossingZones
+
+    zones = CrossingZones.from_dict(zones_cfg, frame_size)
+    pts = np.vstack([z.polygon for z in zones.all_zones() if z is not zones.approach_area])
+    x1, y1 = pts.min(axis=0)
+    x2, y2 = pts.max(axis=0)
+    pad = float(cfg.get("zoom_padding", 2.0)) * (y2 - y1)
+    return [(int(x1 - pad / 2), int(y1 - pad), int(x2 + pad / 2), int(y2 + pad))]
 
 
 class AnnotationDetector(BaseDetector):
@@ -129,7 +179,7 @@ def annotation_path_for(video_path: str | Path) -> Path:
     return resolve_path("data/annotations") / (Path(str(video_path)).stem + ".json")
 
 
-def create_detector(cfg: Dict, video_source, frame_size=None) -> BaseDetector:
+def create_detector(cfg: Dict, video_source, frame_size=None, zones_cfg: Optional[Dict] = None) -> BaseDetector:
     """Build the configured detector. ``type: auto`` replays annotations when available."""
     kind = (cfg.get("type") or "auto").lower()
     class_map = cfg.get("class_map")
@@ -151,4 +201,6 @@ def create_detector(cfg: Dict, video_source, frame_size=None) -> BaseDetector:
         image_size=cfg.get("image_size", 640),
         device=cfg.get("device", "cpu"),
         class_map=class_map,
+        zoom_regions=zoom_regions_for(cfg, zones_cfg, frame_size),
+        suppress_rider_persons=cfg.get("suppress_rider_persons", True),
     )

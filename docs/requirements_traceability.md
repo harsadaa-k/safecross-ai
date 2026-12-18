@@ -6,8 +6,8 @@ Where each requirement from *SafeCross_AI_Requirements_and_Architecture.docx* is
 
 | ID | Requirement | Implementation | Verification |
 |---|---|---|---|
-| FR-01 | Video file + live camera input | `safecross/video/source.py` (`VideoSource`), `frame_manager.py`; Live Monitor source selector (file / upload / camera index) | `scripts/evaluate.py` T-01 (missing/unsupported file errors); camera disconnect → `VideoSource.disconnected` |
-| FR-02 | Detect person + motorcycle with a documented model | `safecross/detection/detector.py` (`YoloDetector`, YOLOv8n COCO), `class_filter.py`; `models/README.md` | `scripts/check_detector.py` (T-02 raw detections) |
+| FR-01 | Video file + live camera input | `safecross/video/source.py` (`VideoSource`), `frame_manager.py`; Monitor page video selector and Options (file / upload / camera index) | `scripts/evaluate.py` T-01 (missing/unsupported file errors); camera disconnect → `VideoSource.disconnected` |
+| FR-02 | Detect person + motorcycle with a documented model | `safecross/detection/detector.py` (`YoloDetector`, YOLOv8n COCO), `class_filter.py`; `models/README.md` | `scripts/check_detector.py` (T-02 raw detections); real clip: `scripts/evaluate_real_clip.py`, `docs/real_footage_test.md` |
 | FR-03 | Temporary track IDs | `safecross/tracking/tracker.py` (IoU + centroid, Hungarian assignment, coasting) | `tests/test_pedestrian_states.py::test_track_id_persists_while_visible`, `test_brief_missed_detections_do_not_flicker` |
 | FR-04 | Configurable crossing zone / reference area | `config/crossing_zones.example.json`, `safecross/geometry/zones.py`, Settings → Crossing zones (editor + preview) | `test_crossing_not_fully_visible_is_unknown_not_clear` |
 | FR-05 | Pedestrian state WAITING/ENTERING/CROSSING/EXITING/CLEAR/UNKNOWN | `safecross/pedestrian/state_estimator.py` | `tests/test_pedestrian_states.py` (T-04, T-05, occlusion) and evaluation ped-state agreement |
@@ -19,7 +19,7 @@ Where each requirement from *SafeCross_AI_Requirements_and_Architecture.docx* is
 | FR-11 | Dashboard: video, tracks, speed/distance, ped state, risk, warning | `app/pages/1_Live_Monitor.py`, `app/components/*`, `safecross/visualization/annotator.py` | Manual: dashboard run on `demo_all_scenarios.mp4` |
 | FR-12 | Event log without personal identification | `safecross/logging/event_logger.py` (JSONL + CSV in `outputs/`), Events page | Events page, `outputs/events_*.jsonl` |
 | FR-13 | ESP32 command + safe disconnect handling | `safecross/hardware/protocol.py`, `serial_client.py`, `firmware/esp32_safecross/` | `tests/test_serial_protocol.py` (T-11 software side); headless run with a missing port |
-| FR-14 | Configure source, region, calibration, risk, serial | `config/*.yaml/json`, Settings page (writes git-ignored overrides), CLI flags | Settings page |
+| FR-14 | Configure source, region, calibration, risk, serial | `config/*.yaml/json`, Setup page (writes git-ignored overrides), CLI flags | Setup page |
 
 ## Non-functional requirements (Section 4.2)
 

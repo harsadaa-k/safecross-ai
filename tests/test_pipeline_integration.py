@@ -96,3 +96,21 @@ def test_degenerate_calibration_is_invalid():
     cal = Calibration.from_points([[0, 0], [1, 1], [2, 2], [3, 3]], [[0, 0], [1, 1], [2, 2], [3, 3]])
     assert not cal.valid
     assert Calibration.from_dict({"enabled": False}).describe().startswith("UNCALIBRATED")
+
+
+def test_rider_with_undetected_motorcycle_is_treated_as_vehicle(config):
+    """S3 with every motorcycle box relabelled 'person' (motorcycle missed, rider detected):
+    the fast 'person' on the road must still produce SPEED_CAUTION, not a pedestrian state."""
+    def as_person(f, dets):
+        return [Detection("person", d.confidence, d.bbox_xyxy) if d.class_name == "motorcycle" else d for d in dets]
+
+    pipe, results = run_scenario(s3_speeding(), config, as_person)
+    assert "SPEED_CAUTION" in codes(pipe)
+    early = [r for r in results if r.video_time_s < 3.0]   # riders still upstream of the crossing
+    assert all(r.pedestrian.state == "CLEAR" for r in early)
+
+
+def test_slow_person_outside_crossing_stays_pedestrian(config):
+    pipe, results = run_scenario(s1_waiting(), config)
+    assert any(r.pedestrian.state == "WAITING" for r in results)
+    assert not pipe._rider_ids          # a walking pedestrian is never re-labelled as a rider

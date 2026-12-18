@@ -14,11 +14,9 @@ from app.common import WARNING_HEX
 def warning_banner_html(r: FrameResult) -> str:
     w = r.warning
     col = WARNING_HEX.get(w.code, "#4a5a6a")
-    pending = f" · pending {w.pending_code} (confirming)" if w.pending_code else ""
     return (f'<div class="sc-banner" style="background:{col}">'
-            f'<div class="code">{html.escape(w.code)} · priority {html.escape(w.priority)}</div>'
             f'<div class="msg">{html.escape(w.message)}</div>'
-            f'<div class="meta">active since t={w.since_video_s:.2f}s{html.escape(pending)}</div></div>')
+            f'<div class="code">{html.escape(w.code)}</div></div>')
 
 
 EVENT_COLUMNS = ["video_time_s", "warning_code", "previous_code", "risk_level", "scenario", "pedestrian_state",

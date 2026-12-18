@@ -6,6 +6,7 @@
     python scripts/run_headless.py --source 0 --max-frames 600       # USB camera
     python scripts/run_headless.py --no-calibration                  # T-10 behaviour
     python scripts/run_headless.py --serial-port COM5                # mirror warnings to the ESP32
+    python scripts/run_headless.py --source clip.mp4 --zones clip.zones.json --calibration clip.calibration.json
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from safecross.config import load_config, resolve_path  # noqa: E402
+from safecross.config import apply_view_profile, load_config, resolve_path  # noqa: E402
 from safecross.pipeline import run_video  # noqa: E402
 from safecross.video.source import VideoSourceError  # noqa: E402
 
@@ -32,15 +33,25 @@ def main():
     ap.add_argument("--show", action="store_true", help="show an OpenCV window (press q to stop)")
     ap.add_argument("--no-calibration", action="store_true")
     ap.add_argument("--serial-port", help="enable hardware output on this port")
+    ap.add_argument("--zones", help="crossing-zones JSON for this camera view (default: settings.yaml)")
+    ap.add_argument("--calibration", help="calibration JSON for this camera view (default: settings.yaml)")
+    ap.add_argument("--zoom-crossing", action="store_true",
+                    help="extra detection pass on an enlarged crop around the crossing (small, distant pedestrians)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
-    cfg = load_config()
+    cfg = load_config(zones_path=args.zones, calibration_path=args.calibration)
     source = args.source if args.source is not None else cfg.video_source
     if isinstance(source, str) and source.isdigit():
         source = int(source)
+    if not (args.zones or args.calibration):
+        prof = apply_view_profile(cfg, source)
+        if prof and not args.quiet:
+            print(f"camera-view profile: {prof.name}")
     if args.detector:
         cfg.settings["detector"]["type"] = args.detector
+    if args.zoom_crossing:
+        cfg.settings["detector"]["zoom_crossing"] = True
     if args.no_calibration:
         cfg.calibration = dict(cfg.calibration, enabled=False)
     if args.serial_port:

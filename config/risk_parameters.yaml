@@ -22,6 +22,12 @@ measurement:
   min_track_samples: 6            # history points required before speed is reported
   min_track_span_s: 0.4           # history duration required before speed is reported
   speed_window_s: 1.0             # regression window for speed estimation
+  # The speed fit uses only the continuous part of a track's history. It restarts after:
+  max_history_gap_s: 0.2          # a detection gap longer than this,
+  max_step_box_fraction: 0.5      # a foot point this far (x box size) from its predicted position (track swapped objects),
+  min_step_px: 4.0                #   but never less than this many pixels (detection jitter on small boxes),
+  max_box_height_ratio: 1.6       # or a sudden box-height change (different or merged object).
+  max_speed_change_mps2: 8.0      # a speed estimate changing faster than this (hard braking ~7-8 m/s2) is not shown
   # Pixel-space approach detection when uncalibrated (no km/h or metres shown):
   min_pixel_closing_speed_pxps: 15.0
 
@@ -46,3 +52,6 @@ pedestrian_state:
   exiting_max_s: 6.0              # ...or while still on the far kerb, up to this long
   occlusion_hold_s: 2.0           # track lost inside crossing -> UNKNOWN for this long
   min_confidence: 0.35
+  # A person moving faster than this on the road (outside crossing and waiting areas) is a
+  # rider whose motorcycle was not detected; handled as a two-wheeler. Calibrated mode only.
+  max_pedestrian_speed_mps: 4.0   # 14.4 km/h; 0 disables

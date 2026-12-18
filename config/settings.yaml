@@ -29,6 +29,13 @@ detector:
   class_map:
     person: person
     motorcycle: motorcycle
+  # A person whose feet are on a detected motorcycle is its rider, not a pedestrian.
+  suppress_rider_persons: true
+  # Extra detection pass over an enlarged crop around the crossing, for cameras where
+  # pedestrians on the zebra are small (< ~40 px tall). Costs one more YOLO pass per frame.
+  # zoom_regions: [[x1, y1, x2, y2]] sets the crop(s) explicitly instead.
+  zoom_crossing: false
+  zoom_padding: 2.0                 # crop margin, in multiples of the crossing-band height
 
 tracker:
   iou_threshold: 0.2
@@ -36,6 +43,10 @@ tracker:
   min_hits: 3              # frames before a track is confirmed
   max_lost_frames: 12      # frames a track may coast without a detection
   history_seconds: 3.0
+  # Association: predicted position, gate = gate_scale x box size (min_gate_px..max_centroid_distance_px)
+  gate_scale: 1.5
+  min_gate_px: 25
+  max_size_ratio: 3.0      # reject matches whose box area differs more than this
 
 zones_file: config/crossing_zones.json          # falls back to crossing_zones.example.json
 calibration_file: config/calibration.json       # falls back to calibration.example.json

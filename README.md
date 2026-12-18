@@ -102,19 +102,18 @@ python scripts/generate_sample_videos.py
 streamlit run app/main.py
 ```
 
-Open http://localhost:8501 → **Live Monitor** → choose `data/sample_videos/demo_all_scenarios.mp4`
-→ **Start**. Expected output: the annotated video with zones, boxes, track IDs and per-rider
-speed/distance/margin; the crossing-status, risk and system cards; the coloured warning banner
-going SPEED_CAUTION → CLEAR → IDLE → ADVANCE_CAUTION → … → CROSSING_OCCUPIED (HIGH) → CLEAR → IDLE;
-and the event history.
+Open http://localhost:8501. The **Monitor** page opens first: pick **demo all scenarios** in the
+sidebar and press **Start**. You will see the warning banner on top, the annotated video, and three
+cards (crossing state, risk, nearest rider). The banner goes SPEED_CAUTION → CLEAR → IDLE →
+ADVANCE_CAUTION → … → CROSSING_OCCUPIED (HIGH) → CLEAR → IDLE.
 
 Pages:
-* **Live Monitor**: source (sample, uploaded file or camera index), detector, calibration on/off,
-  ESP32 port, start/stop.
-* **Events & results**: event logs with filters, latency, CSV export, and the measured test results.
-* **Settings**: crossing zones (editable polygons with preview), calibration (points table,
-  reprojection error, projected ground grid), risk parameters, video/detector/serial settings.
-  These save to git-ignored override files.
+* **Monitor**: choose a video and press Start. Upload, camera, calibration on/off and the ESP32
+  port are under **Options**.
+* **Events**: the warning log of each run, with CSV download.
+* **Setup**: crossing zones and calibration for your camera view (saved to git-ignored files).
+  Risk thresholds and detector settings are edited in `config/risk_parameters.yaml` and
+  `config/settings.yaml`.
 
 ### Command line
 
@@ -137,10 +136,13 @@ python scripts/check_detector.py --images frame1.jpg frame2.jpg     # T-02 on yo
 | `config/risk_parameters.yaml` | reaction time, deceleration, road factor, buffer, thresholds, persistence. All are **configurable assumptions, not certified limits.** |
 | `config/crossing_zones.example.json` | crossing / waiting / approach polygons. Your own version goes in `config/crossing_zones.json`. |
 | `config/calibration.example.json` | homography reference points. Your own version goes in `config/calibration.json`. |
+| `config/views/<video name>.yaml` | optional **camera-view profile**: zones file, calibration file and detector overrides for one video. Picked up automatically by the dashboard and `run_headless.py` when that video is selected. |
 
 To use a **real crossing**: record a fixed-camera clip with permission, then draw zones and
-calibrate in *Settings* ([docs/calibration_guide.md](docs/calibration_guide.md)). Then run it
-with detector `auto` or `yolo`.
+calibrate on the *Setup* page ([docs/calibration_guide.md](docs/calibration_guide.md)). Then run it
+with detector `auto` or `yolo`. If you test several camera views, give each video a profile, as
+`config/views/pexels_4834901_crossing_stabilized.yaml` does for the real test clip; the Setup page
+then edits that view's own files.
 
 ## 5. Data sources, hardware components and cost
 
@@ -173,17 +175,33 @@ Windows 11).
 | Camera moved / occlusion / crossing partly out of frame | PASS: calibration invalidated 35 frames after a 30 px shift; never claimed CLEAR |
 | T-01 bad sources, T-11 serial disconnect (software) | PASS |
 | Performance | logic pipeline ≈ 125-300 FPS (no detector); **full YOLOv8n pipeline ≈ 13.6 FPS (73 ms/frame) on CPU** |
-| T-02 detector on real images | YOLOv8n found 3/3 and 2/2 people in two Ultralytics sample photos. **Motorcycle recall and precision on real crossing footage: not yet measured.** |
+| T-02 detector on real images | YOLOv8n found 3/3 and 2/2 people in two Ultralytics sample photos |
+
+**Real footage** ([docs/real_footage_test.md](docs/real_footage_test.md)): Pexels clip 4834901,
+a real city crossing with scooters and a crowd crossing, real YOLOv8n detection, approximate
+calibration from lane markings, scored against hand labels.
+
+| Measure | Result |
+|---|---|
+| People on the zebra, crossing reported occupied or UNKNOWN (never CLEAR) | **100 %** of frames with the crossing zoom on (0 % without it) |
+| Empty zebra wrongly reported occupied | 0 % |
+| Warning sequence | SPEED_CAUTION → ADVANCE_CAUTION when the group reached the kerb (11 s) → CROSSING_OCCUPIED 0.6 s after they stepped on (14.7 s) |
+| Speed in the scooter queue | false readings above 30 km/h: 171 of 651 → **0** (max 146 → 28 km/h) after the tracker and speed-consistency fixes. Accuracy against a reference is **not verified** (T-06). |
+| Processing speed | 6–7.6 FPS on CPU with the crossing zoom, 14–16 FPS without |
 
 **Known limitations and failure cases**
-* All S1-S3 numbers come from simulation. Real-world detection accuracy, real speed error (T-06
-  against a radar or timed reference) and adverse conditions (T-12: night, rain, glare) are **not
-  yet measured**.
+* The S1-S3 numbers come from simulation. On real footage, one daytime clip from one site has
+  been tested (above). Real speed error (T-06 against a radar or timed reference) and adverse
+  conditions (T-12: night, rain, glare) are **not yet measured**.
+* Where pedestrians on the zebra are small (under about 40 px tall), YOLOv8n misses them on the
+  full frame. Turn on `detector.zoom_crossing`, which costs about 2.5× processing time on CPU.
 * Stopping-margin estimates assume constant speed. A rider who is already braking is still
   warned until their speed drops (conservative).
-* Riders are also detected as `person`. They are normally on the road, not in the waiting
-  zones, so the pedestrian state is unaffected, but a rider stopping on the crossing would count
-  as occupancy.
+* Riders are also detected as `person`. A person on a detected motorcycle, or moving faster than
+  4 m/s on the road, is treated as a rider. A slow rider whose scooter is missed, or a rider
+  stopped on the crossing, still counts as a pedestrian (an extra warning, never a missed one).
+* In dense traffic, tracks can still swap between neighbouring boxes. Speed is then shown as
+  "measuring" until the track has 0.4 s of consistent history again, rather than as a number.
 * Speed and distance error grows with distance and is invalid on a sloped road. Moving the
   camera requires recalibration.
 * About 14 FPS on CPU is enough for the demo. Use a GPU (`detector.device: cuda:0`) or a

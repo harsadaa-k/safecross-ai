@@ -1,0 +1,62 @@
+{
+  "enabled": true,
+  "method": "homography",
+  "status": "approximate",
+  "frame_size": [
+    1280,
+    720
+  ],
+  "image_points": [
+    [
+      573.5,
+      449
+    ],
+    [
+      481.6,
+      445.7
+    ],
+    [
+      481,
+      531.5
+    ],
+    [
+      362.1,
+      525.9
+    ],
+    [
+      352.5,
+      650
+    ],
+    [
+      192.4,
+      639.6
+    ]
+  ],
+  "ground_points": [
+    [
+      3.5,
+      0
+    ],
+    [
+      0.0,
+      0
+    ],
+    [
+      3.5,
+      10
+    ],
+    [
+      0.0,
+      10
+    ],
+    [
+      3.5,
+      20
+    ],
+    [
+      0.0,
+      20
+    ]
+  ],
+  "notes": "APPROXIMATE, for testing only. Pexels clip 4834901 (stabilised). Ground X = metres across the near carriageway from the yellow median line; Y = metres along the road from the first lane dash below the stop line, toward the camera. Assumed: 3.5 m lane, 4 m dash + 6 m gap (Taiwan marking standard). Not surveyed; treat speeds as indicative only."
+}

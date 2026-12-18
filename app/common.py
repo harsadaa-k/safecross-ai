@@ -52,4 +52,4 @@ def get_config(reload: bool = False) -> AppConfig:
 
 
 def sample_videos() -> List[Path]:
-    return sorted(SAMPLE_DIR.glob("*.mp4")) + sorted(UPLOAD_DIR.glob("*.*")) if SAMPLE_DIR.exists() else []
+    return sorted(SAMPLE_DIR.rglob("*.mp4")) + sorted(UPLOAD_DIR.glob("*.*")) if SAMPLE_DIR.exists() else []

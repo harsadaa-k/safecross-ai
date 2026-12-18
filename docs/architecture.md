@@ -88,6 +88,6 @@ Defined as dataclasses in `safecross/types.py`:
    A camera move invalidates the calibration.
 6. **Thin hardware layer.** The ESP32 only mirrors codes. The PC sends on change plus a 2 s
    heartbeat, and the firmware falls back to "SYSTEM NOT CONNECTED" after 5 s of silence.
-7. **Operator overrides do not touch the documented defaults.** The Settings page writes
+7. **Operator overrides do not touch the documented defaults.** The Setup page writes
    `config/*.local.yaml`, `config/crossing_zones.json` and `config/calibration.json`. All of them
    are git-ignored and merged over the defaults at load time.

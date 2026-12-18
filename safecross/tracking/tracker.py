@@ -7,6 +7,12 @@ nearby frames; they carry no identity and are never stored with imagery.
 Tracks are *tentative* until ``min_hits`` matches, may *coast* for
 ``max_lost_frames`` without a detection (brief occlusion/missed detection)
 and are then removed. A reacquired object simply receives a new ID.
+
+Association uses a constant-velocity prediction of each track and a gate that scales with
+the box size (``gate_scale`` x box size, clamped to ``min_gate_px``..``max_centroid_distance_px``),
+plus a box-size consistency check. A fixed pixel gate let small, distant tracks jump to a
+neighbouring object in dense traffic (e.g. a queue of scooters), and the speed fit then read
+the jump as motion.
 """
 from __future__ import annotations
 
@@ -37,9 +43,13 @@ def foot(b):
 
 class Tracker:
     def __init__(self, iou_threshold: float = 0.2, max_centroid_distance_px: float = 120.0, min_hits: int = 3,
-                 max_lost_frames: int = 12, history_seconds: float = 3.0):
+                 max_lost_frames: int = 12, history_seconds: float = 3.0, gate_scale: float = 1.5,
+                 min_gate_px: float = 25.0, max_size_ratio: float = 3.0):
         self.iou_threshold = iou_threshold
         self.max_dist = max_centroid_distance_px
+        self.gate_scale = gate_scale
+        self.min_gate = min_gate_px
+        self.max_size_ratio = max_size_ratio
         self.min_hits = min_hits
         self.max_lost = max_lost_frames
         self.history_seconds = history_seconds
@@ -54,6 +64,9 @@ class Tracker:
             min_hits=cfg.get("min_hits", 3),
             max_lost_frames=cfg.get("max_lost_frames", 12),
             history_seconds=cfg.get("history_seconds", 3.0),
+            gate_scale=cfg.get("gate_scale", 1.5),
+            min_gate_px=cfg.get("min_gate_px", 25.0),
+            max_size_ratio=cfg.get("max_size_ratio", 3.0),
         )
 
     def reset(self) -> None:
@@ -64,13 +77,33 @@ class Tracker:
     def tracks(self) -> List[Track]:
         return list(self._tracks.values())
 
-    def _cost(self, trk: Track, det: Detection) -> float:
-        ov = iou(trk.bbox_xyxy, det.bbox_xyxy)
-        c1, c2 = trk.centroid_px, centroid(det.bbox_xyxy)
-        dist = float(np.hypot(c1[0] - c2[0], c1[1] - c2[1]))
-        # Allow larger jumps for large boxes and for tracks that coasted.
-        size = max(trk.bbox_xyxy[2] - trk.bbox_xyxy[0], trk.bbox_xyxy[3] - trk.bbox_xyxy[1])
-        gate = max(self.max_dist, size) * (1 + 0.25 * trk.lost_frames)
+    @staticmethod
+    def _predict(trk: Track, ts: float):
+        """Constant-velocity prediction of the track centroid at ``ts`` (from the last ~0.5 s)."""
+        h = [p for p in trk.history if p.timestamp_s >= trk.timestamp_s - 0.5]
+        c = trk.centroid_px
+        if len(h) < 2 or h[-1].timestamp_s - h[0].timestamp_s <= 0:
+            return c
+        dt = h[-1].timestamp_s - h[0].timestamp_s
+        vx = (h[-1].centroid_px[0] - h[0].centroid_px[0]) / dt
+        vy = (h[-1].centroid_px[1] - h[0].centroid_px[1]) / dt
+        ahead = min(max(0.0, ts - trk.timestamp_s), 1.0)
+        return (c[0] + vx * ahead, c[1] + vy * ahead)
+
+    def _cost(self, trk: Track, det: Detection, ts: float) -> float:
+        b = det.bbox_xyxy
+        ov = iou(trk.bbox_xyxy, b)
+        px, py = self._predict(trk, ts)
+        c2 = centroid(b)
+        dist = float(np.hypot(px - c2[0], py - c2[1]))
+        tw, th = trk.bbox_xyxy[2] - trk.bbox_xyxy[0], trk.bbox_xyxy[3] - trk.bbox_xyxy[1]
+        dw, dh = b[2] - b[0], b[3] - b[1]
+        # Gate scales with the object's size; coasting tracks get a little more room.
+        size = max(tw, th, dw, dh)
+        gate = min(self.max_dist, max(self.min_gate, self.gate_scale * size)) * (1 + 0.05 * min(trk.lost_frames, 10))
+        ratio = max(tw * th, 1e-6) / max(dw * dh, 1e-6)
+        if ratio > self.max_size_ratio or ratio < 1.0 / self.max_size_ratio:
+            return 1e6
         if ov < self.iou_threshold and dist > gate:
             return 1e6
         return (1.0 - ov) + dist / gate
@@ -83,7 +116,8 @@ class Tracker:
             det_ids = [i for i in unmatched_dets if detections[i].class_name == cls_name]
             matched_trk = set()
             if trk_ids and det_ids:
-                cost = np.array([[self._cost(self._tracks[t], detections[d]) for d in det_ids] for t in trk_ids])
+                cost = np.array([[self._cost(self._tracks[t], detections[d], timestamp_s) for d in det_ids]
+                                 for t in trk_ids])
                 rows, cols = linear_sum_assignment(cost)
                 for r, c in zip(rows, cols):
                     if cost[r, c] >= 1e6:

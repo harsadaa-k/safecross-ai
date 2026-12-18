@@ -1,0 +1,7 @@
+# Camera-view profile for data/sample_videos/real/pexels_4834901_crossing.mp4 (see docs/real_footage_test.md).
+# Used automatically by the dashboard and run_headless.py when this video is selected.
+zones_file: config/real/pexels_4834901.zones.json
+calibration_file: config/real/pexels_4834901.calibration.json
+detector:
+  type: yolo
+  zoom_crossing: true     # pedestrians on this zebra are ~20 px tall

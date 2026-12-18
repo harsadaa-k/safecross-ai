@@ -24,7 +24,16 @@ python scripts/generate_sample_videos.py
 They say **nothing** about detection accuracy on real roads, and they do not represent Indian road
 conditions.
 
-## Real footage (to be added by the team)
+## Real footage used for testing (not redistributed)
+
+| File | Source | Licence | Use |
+|---|---|---|---|
+| `sample_videos/real/pexels_4834901_crossing.mp4` (21 s, 1280×720) | "Footage of a Pedestrian Crossing in the City" by GRace Wu, Pexels video 4834901 | Pexels License (free to use, no attribution required) | Real-detection test, see `docs/real_footage_test.md`. The `_stabilized.mp4` copy is made by `scripts/stabilize_video.py`. |
+
+Both files are git-ignored. The zones, calibration and hand labels for this view are in
+`config/real/`.
+
+## Real footage of the target crossing (to be added by the team)
 
 Use only footage you have the right to use: your own recordings made with permission or from a
 public place where filming is allowed, or a dataset with a clear licence. For every clip, record:

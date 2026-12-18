@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -24,7 +24,8 @@ from .logging.event_logger import EventLogger
 from .pedestrian.state_estimator import PedestrianStateEstimator
 from .risk.risk_engine import RiskEngine
 from .tracking.tracker import Tracker
-from .types import Detection, FrameResult, WarningEvent
+from .vehicle.speed_estimator import estimate_speed
+from .types import Detection, FrameResult, Track, WarningEvent
 from .vehicle.motion_estimator import VehicleMotionEstimator
 from .video.frame_manager import FrameManager
 from .video.source import VideoSource
@@ -88,6 +89,10 @@ class SafeCrossPipeline:
         self.stats = RunStats()
         self._fps_ema = 0.0
         self.detector_error = ""
+        ps = r.get("pedestrian_state", {})
+        self.max_pedestrian_speed_mps = float(ps.get("max_pedestrian_speed_mps", 4.0))
+        self._meas = r.get("measurement", {})
+        self._rider_ids: set = set()
 
     @property
     def simulation(self) -> bool:
@@ -101,6 +106,42 @@ class SafeCrossPipeline:
         self.geometry.calibration = self.calibration
         self.geometry.refresh()
         self.camera_monitor.reset()
+
+    def _split_riders(self, tracks: List[Track]) -> Tuple[List[Track], List[Track]]:
+        """Return (tracks for the pedestrian estimator, person tracks re-labelled as riders).
+
+        Needs valid calibration (a speed in m/s). A person is first flagged as a rider only while
+        on the road outside the crossing and waiting areas, moving faster than
+        ``max_pedestrian_speed_mps``. On the zebra or a kerb a flagged rider stays a rider only
+        while still moving that fast; anyone slow there is a pedestrian, so someone walking or
+        standing on the zebra is never hidden.
+        """
+        if not self.calibration.valid or self.max_pedestrian_speed_mps <= 0:
+            return list(tracks), []
+        keep, riders = [], []
+        win = float(self._meas.get("speed_window_s", 1.0))
+        for t in tracks:
+            if t.class_name != "person":
+                keep.append(t)
+                continue
+            hist = [h for h in t.history if h.timestamp_s >= t.timestamp_s - win]
+            ground = [self.calibration.image_to_ground(h.foot_px) for h in hist]
+            est = estimate_speed([h.timestamp_s for h in hist], ground,
+                                 int(self._meas.get("min_track_samples", 6)),
+                                 float(self._meas.get("min_track_span_s", 0.4))) if hist else None
+            fast = est is not None and est.speed_mps > self.max_pedestrian_speed_mps
+            if self.zones.zone_of(t.foot_px) != "outside":
+                # On the zebra / kerb: stays a rider only if it was already one *and* is still
+                # moving at vehicle speed. Anything slow there is a pedestrian.
+                if not fast:
+                    self._rider_ids.discard(t.track_id)
+            elif fast:
+                self._rider_ids.add(t.track_id)
+            if t.track_id in self._rider_ids:
+                riders.append(replace(t, class_name="motorcycle"))
+            else:
+                keep.append(t)
+        return keep, riders
 
     def process(self, frame: np.ndarray, frame_index: int, video_t: float, wall_t: Optional[float] = None,
                 detections: Optional[List[Detection]] = None) -> FrameResult:
@@ -128,11 +169,14 @@ class SafeCrossPipeline:
         # 3. Tracking.
         tracks = self.tracker.update(detections, video_t)
 
-        # 4. Pedestrian state.
-        ped = self.pedestrians.update(tracks, video_t, self.frame_size, detector_ok)
+        # 4. Pedestrian state. Persons moving at vehicle speed on the road are riders whose
+        #    motorcycle was not detected: they are handled as two-wheelers, not pedestrians.
+        people, riders = self._split_riders(tracks)
+        ped = self.pedestrians.update(people, video_t, self.frame_size, detector_ok)
 
         # 5. Vehicle motion.
-        vehicles = [self.motion.estimate(t, video_t, self.frame_size) for t in tracks if t.class_name == "motorcycle"]
+        vehicles = [self.motion.estimate(t, video_t, self.frame_size)
+                    for t in [t for t in tracks if t.class_name == "motorcycle"] + riders]
 
         # 6-7. Risk.
         risk = self.risk_engine.assess(ped, vehicles)
@@ -184,7 +228,7 @@ def run_video(source, config: Optional[AppConfig] = None, max_frames: Optional[i
     try:
         fm = FrameManager(vs, config.settings.get("video", {}).get("process_width"), realtime)
         size = fm.output_size
-        det = detector or create_detector(config.settings.get("detector", {}), vs.source, size)
+        det = detector or create_detector(config.settings.get("detector", {}), vs.source, size, config.zones)
         pipe = SafeCrossPipeline(config, size, det, source_name=vs.name, enable_logging=enable_logging,
                                  annotate_frames=annotate_frames, serial=serial)
         for pkt in fm.frames():
