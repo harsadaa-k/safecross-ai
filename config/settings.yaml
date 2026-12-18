@@ -1,0 +1,64 @@
+# SafeCross AI - main application settings (FR-14)
+# Paths are relative to the repository root.
+# Values marked "configurable" are prototype parameters to be calibrated and
+# tested at the chosen site; they are NOT certified road-safety limits.
+
+video:
+  # File path, or an integer camera index such as 0 for a USB camera (FR-01).
+  source: data/sample_videos/demo_all_scenarios.mp4
+  # Resize frames to this width before processing (keeps aspect). null = native.
+  process_width: null
+  # For files: pace playback to the video's own FPS in the dashboard.
+  realtime: true
+  # Camera sources: consecutive failed reads before reporting "camera disconnected".
+  max_read_failures: 30
+
+detector:
+  # "yolo"       -> Ultralytics YOLO model on real footage (FR-02)
+  # "annotation" -> replay ground-truth boxes from data/annotations/<video>.json
+  #                 (synthetic scenario clips only; clearly labelled SIMULATION)
+  # "auto"       -> use annotation file if one exists for the video, else YOLO
+  type: auto
+  model: models/yolov8n.pt          # downloaded automatically by ultralytics if absent
+  confidence: 0.35                  # configurable
+  iou: 0.5
+  image_size: 640
+  device: cpu                       # "cpu", "cuda:0", "mps"
+  # COCO labels mapped to SafeCross classes. Add "bicycle: motorcycle" to treat
+  # bicycles as two-wheelers too (document it if you do).
+  class_map:
+    person: person
+    motorcycle: motorcycle
+
+tracker:
+  iou_threshold: 0.2
+  max_centroid_distance_px: 120
+  min_hits: 3              # frames before a track is confirmed
+  max_lost_frames: 12      # frames a track may coast without a detection
+  history_seconds: 3.0
+
+zones_file: config/crossing_zones.json          # falls back to crossing_zones.example.json
+calibration_file: config/calibration.json       # falls back to calibration.example.json
+risk_parameters_file: config/risk_parameters.yaml
+
+camera_motion:
+  # Invalidate calibration if the camera appears to have moved (Section 14).
+  enabled: true
+  check_every_n_frames: 15
+  max_shift_px: 8.0
+  consecutive_checks: 3
+
+hardware:
+  enabled: false
+  port: COM3               # e.g. COM3 on Windows, /dev/ttyUSB0 on Linux
+  baudrate: 115200
+  refresh_seconds: 2.0     # re-send current state as heartbeat (firmware times out at 5 s)
+  reconnect_seconds: 3.0
+  max_message_chars: 48
+
+logging:
+  output_dir: outputs
+  events_file_prefix: events
+  write_csv: true
+  # Annotated frames / videos are not saved by default (privacy, Section 12).
+  save_annotated_video: false

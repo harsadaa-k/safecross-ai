@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment / secrets
+.env
+
+# Site-specific configuration (keep the *.example.* files and documented defaults)
+config/crossing_zones.json
+config/calibration.json
+config/*.local.yaml
+
+# Model weights (download instructions in models/README.md)
+models/*.pt
+models/*.onnx
+*.pt
+
+# Generated outputs: logs, annotated videos, uploads (privacy: do not commit footage)
+outputs/*
+!outputs/.gitkeep
+
+# Real footage must not be committed unless its licence allows it (see data/README.md)
+data/sample_videos/*
+!data/sample_videos/s1_pedestrian_waiting.mp4
+!data/sample_videos/s2_pedestrian_crossing.mp4
+!data/sample_videos/s3_speeding_empty.mp4
+!data/sample_videos/demo_all_scenarios.mp4
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local tooling
+.claude/

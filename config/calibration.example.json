@@ -1,0 +1,46 @@
+{
+  "enabled": true,
+  "method": "homography",
+  "status": "synthetic",
+  "frame_size": [
+    1280,
+    720
+  ],
+  "image_points": [
+    [
+      380.0,
+      690.0
+    ],
+    [
+      900.0,
+      690.0
+    ],
+    [
+      699.6,
+      174.8
+    ],
+    [
+      580.4,
+      174.8
+    ]
+  ],
+  "ground_points": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      7.0,
+      0.0
+    ],
+    [
+      7.0,
+      40.0
+    ],
+    [
+      0.0,
+      40.0
+    ]
+  ],
+  "notes": "Synthetic scene: reference points are exact. For a real site, mark 4+ points on the road surface (e.g. kerb corners of the crossing and a point 20-40 m upstream), measure them with a tape/wheel and enter the pixel positions from a frame of the fixed camera. See docs/calibration_guide.md."
+}

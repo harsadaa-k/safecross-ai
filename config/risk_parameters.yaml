@@ -1,0 +1,48 @@
+# SafeCross AI - risk and warning parameters (FR-08, FR-09, FR-10)
+#
+# IMPORTANT: every number here is a configurable prototype assumption. They are
+# starting points for calibration/testing, not validated or certified limits.
+
+stopping_model:
+  reaction_time_s: 1.5            # assumed rider perception-reaction time
+  deceleration_mps2: 4.5          # assumed effective braking deceleration (dry)
+  road_condition_factor: 1.0      # 1.0 dry; e.g. 0.6 wet -> a_eff = a * factor
+  safety_buffer_m: 3.0            # added to stopping distance
+  uncertainty_fraction: 0.10      # extra allowance = fraction * distance-to-crossing
+
+thresholds:
+  speed_caution_kmh: 30.0         # S3: advance speed warning above this approach speed
+  caution_margin_m: 10.0          # margin below this -> elevated (CAUTION) approach risk
+  high_margin_m: 0.0              # margin below this -> unsafe (HIGH when crossing occupied)
+  monitor_distance_m: 60.0        # ignore vehicles farther than this from the crossing
+  min_closing_speed_kmh: 3.0      # below this the vehicle is not treated as approaching
+  max_plausible_speed_kmh: 150.0  # above this the speed estimate is rejected as invalid
+
+measurement:
+  min_track_samples: 6            # history points required before speed is reported
+  min_track_span_s: 0.4           # history duration required before speed is reported
+  speed_window_s: 1.0             # regression window for speed estimation
+  # Pixel-space approach detection when uncalibrated (no km/h or metres shown):
+  min_pixel_closing_speed_pxps: 15.0
+
+policy:
+  # When a pedestrian is WAITING and the vehicle's measurements are invalid,
+  # issue UNCERTAIN presence-based caution (only if validated for your site).
+  presence_caution_when_uncertain: true
+  # Pedestrian in crossing + approaching vehicle with invalid measurements -> HIGH.
+  occupied_uncertain_is_high: true
+
+warning_state:
+  raise_confirm_frames: 3         # consecutive frames before escalating a warning
+  change_confirm_frames: 4        # consecutive frames before switching same-priority warnings
+  clear_confirm_s: 1.5            # lower-risk condition must persist this long before clearing
+  min_hold_s: 1.0                 # minimum time a warning stays displayed
+  clear_display_s: 2.0            # show CROSSING CLEAR this long, then return to IDLE
+
+pedestrian_state:
+  confirm_frames: 3               # zone membership must persist before a state change
+  entering_window_s: 1.0          # first second inside the crossing is reported as ENTERING
+  exiting_hold_s: 1.5             # EXITING shown this long after leaving the crossing
+  exiting_max_s: 6.0              # ...or while still on the far kerb, up to this long
+  occlusion_hold_s: 2.0           # track lost inside crossing -> UNKNOWN for this long
+  min_confidence: 0.35
