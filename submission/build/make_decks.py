@@ -260,8 +260,9 @@ def s_problem(prs, num):
     text(s, 0.75, 5.05, 3.0, 0.4, "Road users and place", size=17, bold=True, color=NAVY)
     bullets(s, 0.75, 5.5, 6.0, 1.3, [("Protected: ", "pedestrians waiting at or walking on the crossing, and "
                                                     "two-wheeler riders approaching it."),
-                                     ("Place: ", "an urban mid-block zebra crossing with mixed traffic and no "
-                                                 "signal, e.g. near schools, markets, campuses.")], size=13, gap=4)
+                                     ("Place & when: ", "unsignalised urban zebra crossings (schools, markets, "
+                                                        "campuses) during peak rush and low-visibility hours.")],
+            size=13, gap=4)
     bullets(s, 7.0, 5.5, 5.6, 1.3, [("Operator: ", "a road-safety authority, municipality or campus that "
                                                    "installs and maintains the camera and sign."),
                                     ("Why two-wheelers: ", "fast, narrow, often hidden behind other vehicles, "
@@ -278,7 +279,7 @@ def s_solution(prs, num):
             ("Detect & Track", "YOLOv8n finds pedestrians and two-wheelers; tracker gives temporary IDs."),
             ("Measure the Approach", "Calibrated ground plane gives speed, distance and stopping margin."),
             ("Pick the Warning", "Rules choose one context-specific rider message, held without flicker."),
-            ("Show & Log It", "Rider sign, operator dashboard and an explainable event log."),
+            ("Show & Log It", "Rider sign for riders; operator dashboard and explainable event log."),
         ]),
         ("How It Solves the Problem", T_GREY, [
             ("Warns Before It's Too Late", "Acts on the stopping margin, not only on presence."),
@@ -349,9 +350,9 @@ def s_tech(prs, num):
     return s
 
 
-def s_scenarios(prs, num, title="WARNING SCENARIOS"):
-    s = new_slide(prs, title, num,
-                  foot="Dashboard screenshot from the working prototype (synthetic demo clip, ground-truth detections).")
+def s_scenarios(prs, num, title="WARNING SCENARIOS",
+                foot="Dashboard screenshot from the working software PoC (synthetic demo clip, ground-truth detections)."):
+    s = new_slide(prs, title, num, foot=foot)
     for i, (code, sit, msg, col, pri) in enumerate(SCENARIOS):
         y = 1.15 + i * 1.12
         box(s, 0.45, y, 6.75, 1.0, *(T_TEAL if i % 2 == 0 else T_GREY))
@@ -432,7 +433,7 @@ def s_evidence(prs, num, title="EVIDENCE AND RESULTS"):
 
 def s_feasibility(prs, num):
     s = new_slide(prs, "FEASIBILITY AND VIABILITY", num,
-                  foot="Prototype cost: \u20b90 beyond a laptop. Pilot hardware is estimated per site, not yet quoted.")
+                  foot="Prototype cost: \u20b90 beyond a laptop. Future tabletop ESP32 sign ~\u20b9750\u20131,300; field pilot quoted per site.")
     cards = [
         ("Technical Feasibility", T_TEAL, ["Mature parts: YOLO, OpenCV, homography.",
                                            "Working end-to-end PoC with a README.",
@@ -440,9 +441,9 @@ def s_feasibility(prs, num):
         ("Data Feasibility", T_GREY, ["Synthetic clips with exact ground truth.",
                                       "Public real clip, credited and labelled.",
                                       "No faces or plates stored; temp IDs only."]),
-        ("Economic Feasibility", T_GREEN, ["Open-source stack, no licence fees.",
-                                           "Reuses existing CCTV where possible.",
-                                           "Pilot: camera + edge box + LED sign."]),
+        ("Economic Feasibility", T_GREEN, ["Prototype: \u20b90 (open-source, laptop CPU).",
+                                           "Optional future tabletop display: ~\u20b9750\u20131,300.",
+                                           "Pilot reuses CCTV + edge box + LED sign."]),
         ("Deployment & Operation", T_GREEN, ["Operator: city, police or campus.",
                                             "Calibrate with 4 measured road points.",
                                             "Auto-check flags a moved camera."]),
@@ -479,9 +480,11 @@ def s_impact(prs, num):
         box(s, x, 1.45, 4.0, 2.75, *tint)
         text(s, x + 0.2, 1.6, 3.6, 0.45, t, size=19, bold=True, color=NAVY, align=PP_ALIGN.CENTER)
         bullets(s, x + 0.3, 2.2, 3.5, 1.95, items, size=15, gap=8)
-    text(s, 0.45, 4.35, 5, 0.35, "KEY BENEFITS", size=15, bold=True, color=TEAL)
-    ben = [("Stopping-Aware", "Warns on margin, not just presence."), ("Context-Specific", "Message matches the situation."),
-           ("Explainable", "Reason and numbers for every warning."), ("Privacy-Light", "No faces, plates or identities.")]
+    text(s, 0.45, 4.35, 6, 0.35, "HOW WE MEASURE IMPACT (PILOT KPIs)", size=15, bold=True, color=TEAL)
+    ben = [("Approach Speed", "Before vs. after 85th-percentile rider speed."),
+           ("Stopping Margin", "Count of negative-margin events per hour."),
+           ("Near-Miss Logs", "High-risk CROSSING_OCCUPIED events logged."),
+           ("Site Ranking", "Compare crossings to guide road redesign.")]
     for i, (t, b) in enumerate(ben):
         x = 0.45 + i * 3.15
         box(s, x, 4.75, 2.98, 1.05, WHITE, T_TEAL[1])
@@ -580,15 +583,15 @@ def s_how(prs, num):
 
 def s_roadmap(prs, num):
     s = new_slide(prs, "FEASIBILITY AND ROADMAP", num,
-                  foot="Prototype cost: \u20b90 beyond a laptop. Pilot costs depend on the site and are not yet quoted.")
+                  foot="Prototype cost: \u20b90 beyond a laptop. Future tabletop sign ~\u20b9750\u20131,300; field pilot quoted per site.")
     phases = [("NOW", "Prototype", T_TEAL, ["Working software PoC + README", "Synthetic suite + one real clip",
                                             "On-screen virtual rider sign"]),
               ("NEXT", "Validation", T_GREY, ["Film a real Indian crossing (with permission)", "Label, test day / night / rain",
                                               "Radar-checked speed; larger model"]),
               ("PILOT", "One crossing", T_GREEN, ["Edge GPU box + outdoor LED sign", "Road-authority approval",
                                                   "Before/after near-miss study"]),
-              ("SCALE", "Many crossings", T_GREY, ["One profile per crossing", "Central event dashboard",
-                                                   "Rank crossings for redesign"])]
+              ("SCALE", "Beyond one road", T_GREY, ["One config profile per crossing", "Roll out across city, district, or state",
+                                                   "Central log ranks risky crossings"])]
     for i, (k, t, tint, items) in enumerate(phases):
         x = 0.45 + i * 3.15
         box(s, x, 1.15, 2.98, 3.6, *tint)
@@ -597,15 +600,15 @@ def s_roadmap(prs, num):
         bullets(s, x + 0.25, 2.25, 2.6, 2.4, items, size=14, gap=8)
         if i < 3:
             arrow(s, x + 3.0, 2.95, x + 3.13, 2.95, width=2.5)
-    feas = [("Technical", "Mature, open-source parts; runs on CPU today."),
-            ("Economic", "No licence fees; reuse existing CCTV views."),
-            ("Operational", "Calibrate with 4 road points; camera-move auto-check."),
-            ("Who deploys", "Municipal traffic cell, police or campus.")]
+    feas = [("Rough Cost", "\u20b90 software PoC; ~\u20b9750\u20131,300 future tabletop sign; pilot uses CCTV + edge box + LED."),
+            ("Who Deploys", "Municipal traffic cell, traffic police, or campus safety team."),
+            ("Scalability", "Same software scales from one crossing to a district or state network."),
+            ("Support Needed", "Crossing filming & pilot approval, speed-gun validation, edge-GPU + LED sign.")]
     for i, (t, b) in enumerate(feas):
         r, c = divmod(i, 2)
         x, y = 0.45 + c * 6.25, 5.0 + r * 0.95
         box(s, x, y, 6.0, 0.82, WHITE, T_TEAL[1])
-        text(s, x + 0.2, y, 5.6, 0.82, [[(t + ": ", {"bold": True, "color": TEAL}), (b, {})]], size=14,
+        text(s, x + 0.2, y, 5.6, 0.82, [[(t + ": ", {"bold": True, "color": TEAL}), (b, {})]], size=13,
              anchor=MSO_ANCHOR.MIDDLE)
     return s
 
@@ -618,14 +621,16 @@ def s_team(prs, num):
     text(s, 0.8, 1.6, 11, 0.5, "SafeCross AI \u00b7 " + THEME, size=18, color=RGBColor(0x9F, 0xD8, 0xD4))
     for i, name in enumerate(["Harsada K", "Srijith S"]):
         x = 0.8 + i * 6.0
-        box(s, x, 2.6, 5.6, 1.3, RGBColor(0x22, 0x4A, 0x78), radius=0.15)
-        text(s, x + 0.3, 2.6, 5.0, 1.3, [[(name, {"bold": True, "size": 26})],
-                                         [("Team Code Clashers", {"size": 14, "color": RGBColor(0x9F, 0xD8, 0xD4)})]],
-             color=WHITE, space_after=2, anchor=MSO_ANCHOR.MIDDLE)
-    bullets(s, 0.8, 4.65, 11.5, 1.6, [("Proof of concept: ", "complete repository with README (Google Drive ZIP)"),
-                                      ("Demo video: ", "2-minute run of all scenarios (Google Drive)"),
+        box(s, x, 2.45, 5.6, 1.65, RGBColor(0x22, 0x4A, 0x78), radius=0.15)
+        text(s, x + 0.3, 2.45, 5.0, 1.65,
+             [[(name, {"bold": True, "size": 24})],
+              [("Team Code Clashers", {"size": 13, "color": RGBColor(0x9F, 0xD8, 0xD4)})],
+              [("Skills: Computer Vision & Pipeline \u00b7 Risk Engine \u00b7 Dashboard & Validation", {"size": 13})]],
+             color=WHITE, space_after=3, anchor=MSO_ANCHOR.MIDDLE)
+    bullets(s, 0.8, 4.55, 11.7, 1.8, [("Proof of concept: ", "complete repository with README (Google Drive ZIP)"),
+                                      ("Demo video: ", "https://drive.google.com/file/d/14CQ-BxfW59NYFhPmAvG81dL0YrHm47JE/view?usp=sharing"),
                                       ("Credits: ", "Ultralytics YOLOv8n (AGPL-3.0), OpenCV, Streamlit; real clip: "
-                                                    "Pexels video 4834901")], size=15, gap=6, color=WHITE,
+                                                    "Pexels video 4834901")], size=14, gap=6, color=WHITE,
             label=RGBColor(0x9F, 0xD8, 0xD4))
     text(s, 0.8, 6.55, 11.5, 0.5, "Thank you. SafeCross AI is an advisory prototype, not a certified traffic signal.",
          size=14, color=RGBColor(0xC9, 0xD6, 0xE6))
@@ -648,5 +653,8 @@ if __name__ == "__main__":
     build([s_title, s_problem, s_solution, s_tech, s_scenarios, s_innovation, s_evidence, s_feasibility, s_impact],
           OUT / "SafeCross_AI_Idea_Submission.pptx")
     build([s_pitch_title, s_novelty, s_problem, s_how, s_solution,
-           lambda p, n: s_scenarios(p, n, "LIVE DEMO"), s_evidence, s_impact, s_roadmap, s_team],
+           lambda p, n: s_scenarios(
+               p, n, "LIVE DEMO \u00b7 WORKING PoC",
+               "Current stage: Working software PoC (laptop CPU). Screenshot from synthetic demo clip (ground-truth detections)."),
+           s_evidence, s_impact, s_roadmap, s_team],
           OUT / "SafeCross_AI_Pitch_Deck.pptx")

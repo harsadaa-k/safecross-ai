@@ -35,6 +35,3 @@ data/sample_videos/*
 .idea/
 .DS_Store
 Thumbs.db
-
-# Local tooling
-.claude/
