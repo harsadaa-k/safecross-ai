@@ -59,6 +59,8 @@ camera_motion:
   max_shift_px: 8.0
   consecutive_checks: 3
 
+# Optional future-work output (ESP32 roadside display). Off: this prototype is software-only
+# and shows the warning on the on-screen virtual rider sign.
 hardware:
   enabled: false
   port: COM3               # e.g. COM3 on Windows, /dev/ttyUSB0 on Linux

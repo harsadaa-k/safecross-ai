@@ -1,7 +1,8 @@
 """Monitor: run a video or camera through the pipeline (FR-01, FR-11, FR-13, Section 8).
 
 Kept deliberately minimal: pick a video, press Start, read the warning.
-Everything else (camera, calibration toggle, ESP32) sits in a collapsed "Options" panel.
+Everything else (camera, calibration toggle, alert tone) sits in a collapsed "Options" panel.
+The warning is shown on an on-screen virtual rider sign (software-only prototype; no hardware needed).
 """
 import sys
 from pathlib import Path
@@ -13,10 +14,10 @@ import streamlit as st  # noqa: E402
 from app.common import ROOT, SAFETY_NOTE, UPLOAD_DIR, get_config, page_setup, sample_videos  # noqa: E402
 from app.components.status_cards import status_row, vehicle_summary  # noqa: E402
 from app.components.video_panel import show_frame  # noqa: E402
+from app.components.virtual_sign import SIGN_CSS, frame_sign_html, play_alert_tone, sign_html  # noqa: E402
 from app.components.warning_panel import events_frame, warning_banner_html  # noqa: E402
 from safecross.config import apply_view_profile  # noqa: E402
 from safecross.detection.detector import DetectorError, create_detector  # noqa: E402
-from safecross.hardware.serial_client import available_ports  # noqa: E402
 from safecross.logging.event_logger import flatten_event  # noqa: E402
 from safecross.pipeline import SafeCrossPipeline  # noqa: E402
 from safecross.video.frame_manager import FrameManager  # noqa: E402
@@ -50,12 +51,8 @@ with st.sidebar:
             source = int(st.number_input("Camera index", 0, 10, 0))
         use_cal = st.checkbox("Use calibration", value=True,
                               help="Off = no km/h or metres are shown")
-        hw_cfg = cfg.settings.get("hardware", {})
-        hw_on = st.checkbox("Send to ESP32 display", value=bool(hw_cfg.get("enabled", False)))
-        port = hw_cfg.get("port", "")
-        if hw_on:
-            ports = available_ports()
-            port = st.selectbox("Port", ports) if ports else st.text_input("Port", port)
+        sound_on = st.checkbox("Alert tone on the virtual sign", value=True,
+                               help="Plays three short beeps in the browser when the crossing is occupied")
 
     if ss.running:
         if st.button("■ Stop", width="stretch"):
@@ -68,12 +65,15 @@ with st.sidebar:
     st.caption(SAFETY_NOTE)
 
 # ---------------- main area ----------------
+st.markdown(SIGN_CSS, unsafe_allow_html=True)
 banner = st.empty()
-video_ph = st.empty()
-status_ph = st.container()
-with status_ph:
-    c1, c2, c3 = st.columns(3)
-    ped_ph, risk_ph, veh_ph = c1.empty(), c2.empty(), c3.empty()
+left, right = st.columns([5, 2])
+video_ph = left.empty()
+with right:
+    sign_ph = st.empty()
+    ped_ph, risk_ph, veh_ph = st.empty(), st.empty(), st.empty()
+    tone_ph = st.empty()
+sign_ph.markdown(sign_html("IDLE", live=False), unsafe_allow_html=True)
 reason_ph = st.empty()
 history = st.expander("Event history")
 events_ph = history.empty()
@@ -102,7 +102,7 @@ run_cfg = cfg.copy()
 apply_view_profile(run_cfg, source)   # zones / calibration / detector recorded for this camera view
 if not use_cal:
     run_cfg.calibration = dict(run_cfg.calibration, enabled=False)
-run_cfg.settings["hardware"].update(enabled=hw_on, port=port or "")
+run_cfg.settings.setdefault("hardware", {})["enabled"] = False   # software-only: on-screen sign
 
 try:
     vs = VideoSource(source, run_cfg.settings["video"].get("max_read_failures", 30)).open()
@@ -128,6 +128,7 @@ try:
     for pkt in fm.frames():
         r = pipe.process(pkt.frame, pkt.frame_index, pkt.timestamp_s)
         banner.markdown(warning_banner_html(r), unsafe_allow_html=True)
+        sign_ph.markdown(frame_sign_html(r), unsafe_allow_html=True)
         if r.annotated_frame is not None:
             show_frame(video_ph, r.annotated_frame)
         ped_html, risk_html = status_row(r)
@@ -137,6 +138,8 @@ try:
         reason_ph.caption(r.risk.reason)
         if r.warning.event is not None:
             ss.events.insert(0, flatten_event(r.warning.event, vs.name, pipe.simulation))
+            if sound_on and r.warning.code == "CROSSING_OCCUPIED":
+                play_alert_tone(tone_ph, pkt.frame_index)
             render_events()
     summary = pipe.stats.summary()
     summary.update(source=vs.name)

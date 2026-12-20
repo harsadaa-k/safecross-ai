@@ -5,7 +5,10 @@ Road Safety Innovation Challenge & Hackathon 2027 · Theme: *Protecting Two-Whee
 
 > SafeCross AI is a software-first, camera-based pedestrian-crossing safety prototype that detects
 > pedestrians and two-wheelers, estimates approach and stopping risk when calibrated data is
-> available, and issues context-aware warnings through a dashboard and optional ESP32-controlled display.
+> available, and issues context-aware warnings through a dashboard and an on-screen virtual rider sign.
+>
+> **Scope: software-only prototype.** No hardware is needed to run or demo it. A physical roadside
+> display (ESP32 sign) is kept as documented future work.
 
 ⚠️ **Safety boundary.** This is an experimental warning aid. It is not a certified traffic signal,
 does not guarantee collision prevention, and must not be connected to public-road signals or
@@ -32,13 +35,14 @@ A fixed camera watches one crossing. SafeCross:
 | Scenario | Situation | Warning (priority) |
 |---|---|---|
 | S1 | Pedestrian waiting + rider approaching with elevated risk | `ADVANCE_CAUTION`: PEDESTRIAN AHEAD - SLOW DOWN (Medium) |
-| S2 | Pedestrian in the crossing + rider approaching | `CROSSING_OCCUPIED`: PEDESTRIAN CROSSING - SLOW / STOP SAFELY (High, buzzer) |
+| S2 | Pedestrian in the crossing + rider approaching | `CROSSING_OCCUPIED`: PEDESTRIAN CROSSING - SLOW / STOP SAFELY (High, alert tone) |
 | S3 | Crossing empty + rider above the speed criterion | `SPEED_CAUTION`: REDUCE SPEED - CROSSING AHEAD (Medium) |
 | S4 | Event over, clear state confirmed | `CLEAR`: CROSSING CLEAR, then `IDLE`: CROSSING MONITORING |
 | - | Detection, tracking or calibration unreliable | `UNCERTAIN`: CAUTION - CHECK ROAD AHEAD |
 
-5. explains every decision on a **Streamlit dashboard** and in an **event log**, and can mirror the
-   warning to an **ESP32 OLED/LED/buzzer** unit.
+5. explains every decision on a **Streamlit dashboard** and in an **event log**, and shows the
+   rider-facing warning on an on-screen **virtual rider sign**: short sign text, red / amber / blue
+   lamps (deliberately no green) and an alert tone for `CROSSING_OCCUPIED`.
 
 **Users:** pedestrians and two-wheeler riders (protected), a road-safety authority, campus or
 pilot operator (runs it), and the project team and evaluators (prototype, using sample or
@@ -52,7 +56,7 @@ VIDEO (file / USB camera) -> Detector (person + motorcycle) -> Tracker (temporar
   -> Vehicle motion engine (homography -> speed, distance, closing speed, validity)
   -> Risk engine (d_stop = v*t_r + v^2/(2*a_eff); margin = distance - d_stop - buffer - uncertainty)
   -> Warning state manager (escalate after N frames, clear after confirmation + minimum hold)
-  -> Dashboard + JSONL/CSV event log -> optional ESP32 (JSON line per change + 2 s heartbeat)
+  -> Dashboard + virtual rider sign + JSONL/CSV event log
 ```
 
 * **Calibration.** At least 4 measured road points define a homography from image to ground plane.
@@ -61,7 +65,6 @@ VIDEO (file / USB camera) -> Detector (person + motorcycle) -> Tracker (temporar
 * **Safety rules in code.** There is never a "safe to cross" message and never an instruction to
   pedestrians (both checked by tests). A track lost inside the crossing gives UNKNOWN, not CLEAR. A
   crossing polygon outside the frame never gives CLEAR. A camera move invalidates the calibration.
-  The ESP32 falls back to *SYSTEM NOT CONNECTED* after 5 s without data.
 * **Transparency.** Every frame carries a reason, for example *"Pedestrian in crossing + approaching
   vehicle + insufficient estimated stopping margin (vehicle #6 45 km/h, 38.2 m to crossing, est.
   stopping distance 36.7 m, margin -5.3 m)"* (taken from a demo-run event log).
@@ -69,11 +72,10 @@ VIDEO (file / USB camera) -> Detector (person + motorcycle) -> Tracker (temporar
 Details: [docs/architecture.md](docs/architecture.md) · requirement-by-requirement mapping:
 [docs/requirements_traceability.md](docs/requirements_traceability.md)
 
-**Hardware circuit (optional):** ESP32 + SSD1306 OLED (I2C 21/22), buzzer via NPN on GPIO25, and
-red/amber/blue LEDs on GPIO26/27/14. There is deliberately no green LED. See
-[firmware/esp32_safecross/README.md](firmware/esp32_safecross/README.md).
-
-![wiring](firmware/esp32_safecross/wiring_diagram.png)
+**Future work: physical roadside sign.** The virtual sign shows exactly what a roadside display
+would show. A tabletop ESP32 version (OLED + LEDs + buzzer, fed one JSON line per warning change)
+is already designed in [firmware/esp32_safecross/](firmware/esp32_safecross/README.md) and
+`safecross/hardware/`, but it was not built for this submission and is off by default.
 
 ## 4. Setup and run
 
@@ -103,13 +105,13 @@ streamlit run app/main.py
 ```
 
 Open http://localhost:8501. The **Monitor** page opens first: pick **demo all scenarios** in the
-sidebar and press **Start**. You will see the warning banner on top, the annotated video, and three
-cards (crossing state, risk, nearest rider). The banner goes SPEED_CAUTION → CLEAR → IDLE →
+sidebar and press **Start**. You will see the warning banner on top, the annotated video, and on the
+right the virtual rider sign plus three cards (crossing state, risk, nearest rider). The banner goes SPEED_CAUTION → CLEAR → IDLE →
 ADVANCE_CAUTION → … → CROSSING_OCCUPIED (HIGH) → CLEAR → IDLE.
 
 Pages:
-* **Monitor**: choose a video and press Start. Upload, camera, calibration on/off and the ESP32
-  port are under **Options**.
+* **Monitor**: choose a video and press Start. Upload, camera, calibration on/off and the sign's
+  alert tone are under **Options**.
 * **Events**: the warning log of each run, with CSV download.
 * **Setup**: crossing zones and calibration for your camera view (saved to git-ignored files).
   Risk thresholds and detector settings are edited in `config/risk_parameters.yaml` and
@@ -122,7 +124,6 @@ python scripts/run_headless.py --source data/sample_videos/s2_pedestrian_crossin
 python scripts/run_headless.py --source my_crossing.mp4 --detector yolo --show
 python scripts/run_headless.py --source 0 --max-frames 600          # USB camera
 python scripts/run_headless.py --no-calibration                     # T-10 behaviour
-python scripts/run_headless.py --serial-port COM5                   # mirror to ESP32
 python -m pytest                                                    # 59 unit/integration tests
 python scripts/evaluate.py                                          # test matrix -> docs/test_results.md
 python scripts/check_detector.py --images frame1.jpg frame2.jpg     # T-02 on your own frames
@@ -132,7 +133,7 @@ python scripts/check_detector.py --images frame1.jpg frame2.jpg     # T-02 on yo
 
 | File | What |
 |---|---|
-| `config/settings.yaml` | video source, detector (model, confidence, class map), tracker, camera-motion check, serial port, logging |
+| `config/settings.yaml` | video source, detector (model, confidence, class map), tracker, camera-motion check, logging (plus the off-by-default future-work `hardware` block) |
 | `config/risk_parameters.yaml` | reaction time, deceleration, road factor, buffer, thresholds, persistence. All are **configurable assumptions, not certified limits.** |
 | `config/crossing_zones.example.json` | crossing / waiting / approach polygons. Your own version goes in `config/crossing_zones.json`. |
 | `config/calibration.example.json` | homography reference points. Your own version goes in `config/calibration.json`. |
@@ -144,7 +145,7 @@ with detector `auto` or `yolo`. If you test several camera views, give each vide
 `config/views/pexels_4834901_crossing_stabilized.yaml` does for the real test clip; the Setup page
 then edits that view's own files.
 
-## 5. Data sources, hardware components and cost
+## 5. Data sources, model and cost
 
 * **Video:** the included clips are **synthetic**, rendered by `scripts/generate_sample_videos.py`
   from a known geometry, with ground-truth boxes, positions and speeds. They contain no real
@@ -152,8 +153,8 @@ then edits that view's own files.
   ground-truth replay and are labelled **SIMULATION** everywhere. Real footage rules and
   suggested sources are in [data/README.md](data/README.md).
 * **Model:** YOLOv8n (COCO, Ultralytics, AGPL-3.0). See [models/README.md](models/README.md).
-* **Hardware (optional):** about ₹750-1,300 for the ESP32, OLED, buzzer and LEDs. See
-  [docs/parts_and_costs.md](docs/parts_and_costs.md).
+* **Cost:** ₹0 extra. It runs on a laptop CPU with free software. A future tabletop sign would cost
+  about ₹750-1,300 ([docs/parts_and_costs.md](docs/parts_and_costs.md)).
 
 ## 6. Results
 
@@ -173,7 +174,8 @@ Windows 11).
 | Warning latency | 0.1 s (3-frame confirmation) to raise; clearing waits the configured 1.5 s confirmation |
 | T-10 uncalibrated | PASS: 0 numeric speed/distance values out of 303 estimates |
 | Camera moved / occlusion / crossing partly out of frame | PASS: calibration invalidated 35 frames after a 30 px shift; never claimed CLEAR |
-| T-01 bad sources, T-11 serial disconnect (software) | PASS |
+| T-01 bad sources | PASS |
+| T-11 ESP32 disconnect | N/A: hardware deferred (future work) |
 | Performance | logic pipeline ≈ 125-300 FPS (no detector); **full YOLOv8n pipeline ≈ 13.6 FPS (73 ms/frame) on CPU** |
 | T-02 detector on real images | YOLOv8n found 3/3 and 2/2 people in two Ultralytics sample photos |
 
@@ -211,24 +213,26 @@ calibration from lane markings, scored against hand labels.
 
 * Demo video (≤ 2 min): `<Google Drive link, viewable by anyone with the link>`. Script:
   [docs/demo_script.md](docs/demo_script.md)
-* Pitch deck (≤ 10 slides, PDF/PPT under 50 MB): `<Google Drive link>`. Outline:
-  [docs/submission_guide.md](docs/submission_guide.md)
+* Pitch deck (10 slides): [submission/SafeCross_AI_Pitch_Deck.pdf](submission/SafeCross_AI_Pitch_Deck.pdf).
+  Idea submission (9 slides): [submission/SafeCross_AI_Idea_Submission.pdf](submission/SafeCross_AI_Idea_Submission.pdf).
+  Both are generated by `python submission/build/make_decks.py`.
 
 ## 8. Team
 
-| Member | Role | Built |
-|---|---|---|
-| `<Name A>` | AI / video / tracking / calibration | `detection/`, `tracking/`, `geometry/`, `vehicle/` |
-| `<Name B>` | Risk / warnings / dashboard / hardware | `risk/`, `warnings/`, `app/`, `hardware/`, `firmware/` |
+**Code Clashers**
+
+* Harsada K
+* Srijith S
 
 ## Repository layout
 
 ```
 app/                 Streamlit dashboard (main.py + pages/ + components/)
 safecross/           pipeline.py and one package per module (video, detection, tracking, geometry,
-                     pedestrian, vehicle, risk, warnings, logging, hardware, visualization, simulation)
+                     pedestrian, vehicle, risk, warnings, logging, visualization, simulation;
+                     hardware/ = future-work sign adapter, off by default)
 config/              settings, risk parameters, example zones and calibration
-firmware/            ESP32 sketch, wiring diagram, build notes
+firmware/            future work: ESP32 sign sketch, wiring diagram, build notes (not built)
 scripts/             sample-video generator, headless runner, evaluation, detector check, diagram
 tests/               pytest suite (rules, stopping distance, pedestrian states, serial protocol, pipeline)
 data/                synthetic sample videos + annotations, data README

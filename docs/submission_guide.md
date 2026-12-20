@@ -8,7 +8,7 @@ feature that is not implemented as planned or future work.
 
 > SafeCross AI is a software-first, camera-based pedestrian-crossing safety prototype that detects
 > pedestrians and two-wheelers, estimates approach and stopping risk when calibrated data is
-> available, and issues context-aware warnings through a dashboard and optional ESP32-controlled display.
+> available, and issues context-aware warnings through a dashboard and an on-screen virtual rider sign.
 
 ## Idea document: the eight required points
 
@@ -33,7 +33,8 @@ feature that is not implemented as planned or future work.
    0.1 s confirmation latency, about 14 FPS with YOLOv8n on a laptop CPU). State clearly which
    results are simulation and which are real footage.
 8. **Feasibility**: commodity camera and laptop or edge device, open-source software, and about
-   ₹1,000 of hardware for the demo display (`docs/parts_and_costs.md`). Deployment needs road-authority
+   no extra hardware: the prototype is software-only, and the warning is shown on an on-screen
+   virtual rider sign. A tabletop sign would cost about ₹1,000 (`docs/parts_and_costs.md`). Deployment needs road-authority
    approval, an outdoor display and a site validation.
 
 ## Pitch deck outline (10 slides or fewer, PDF/PPT under 50 MB)
@@ -46,14 +47,14 @@ feature that is not implemented as planned or future work.
 6. Current stage and results (`docs/test_results.md`: what is measured, what is simulation)
 7. Impact and safety boundaries (advisory only, no "safe to cross", privacy)
 8. Feasibility and adoption (costs, pilot steps, approvals)
-9. Scalability and roadmap (real-footage validation, outdoor display, edge device, multi-lane)
+9. Scalability and roadmap (real-footage validation, physical roadside sign, edge device, multi-lane)
 10. Team: `<names, roles, who built what>`
 
 ## Packaging checklist
 
 - [ ] Idea document covers all eight points above.
 - [ ] PoC ZIP contains the repository without `.venv/`, `outputs/` or `models/*.pt`. Include
-      `firmware/` only if the hardware was built.
+      `firmware/` as clearly labelled future work (the hardware was not built).
       Command: `git archive -o SafeCross-AI.zip HEAD` (or zip the folder after removing those).
 - [ ] Demo video is 2 minutes or less and shows the running product (`docs/demo_script.md`).
 - [ ] Pitch deck is PDF/PPT and under 50 MB.

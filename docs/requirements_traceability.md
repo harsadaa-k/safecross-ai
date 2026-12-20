@@ -18,8 +18,8 @@ Where each requirement from *SafeCross_AI_Requirements_and_Architecture.docx* is
 | FR-10 | Warning selection from state + approach + risk | `safecross/warnings/rules.py`, `state_manager.py`, `message_builder.py` | `tests/test_warning_rules.py` persistence tests; scenario evaluation |
 | FR-11 | Dashboard: video, tracks, speed/distance, ped state, risk, warning | `app/pages/1_Live_Monitor.py`, `app/components/*`, `safecross/visualization/annotator.py` | Manual: dashboard run on `demo_all_scenarios.mp4` |
 | FR-12 | Event log without personal identification | `safecross/logging/event_logger.py` (JSONL + CSV in `outputs/`), Events page | Events page, `outputs/events_*.jsonl` |
-| FR-13 | ESP32 command + safe disconnect handling | `safecross/hardware/protocol.py`, `serial_client.py`, `firmware/esp32_safecross/` | `tests/test_serial_protocol.py` (T-11 software side); headless run with a missing port |
-| FR-14 | Configure source, region, calibration, risk, serial | `config/*.yaml/json`, Setup page (writes git-ignored overrides), CLI flags | Setup page |
+| FR-13 | Hardware messaging (*optional*) | **Deferred: replaced by the on-screen virtual rider sign** (`app/components/virtual_sign.py`). The ESP32 adapter and firmware are kept as future work (`safecross/hardware/*`, `firmware/esp32_safecross/`, off by default) | Virtual sign: manual dashboard run. Adapter: `tests/test_serial_protocol.py` (software side) |
+| FR-14 | Configure source, region, calibration, risk (serial only for the future sign) | `config/*.yaml/json`, Setup page (writes git-ignored overrides), CLI flags | Setup page |
 
 ## Non-functional requirements (Section 4.2)
 
@@ -41,4 +41,4 @@ Where each requirement from *SafeCross_AI_Requirements_and_Architecture.docx* is
 | S1, S2, S3, S4 | `safecross/simulation/scenarios.py`; `tests/test_pipeline_integration.py`; `scripts/evaluate.py` |
 | Temporal confirmation | `pedestrian_state.confirm_frames`, `warning_state.*`; tests in `test_pedestrian_states.py`, `test_warning_rules.py` |
 | T-01 … T-12 | Status table in `docs/test_results.md` and the README "Results" section |
-| Section 14 failure table | occlusion → UNKNOWN; camera moved → calibration invalid; no scale → no units; crossing partly outside frame → never CLEAR; ESP32 disconnect → dashboard continues; app crash → firmware timeout to SYSTEM NOT CONNECTED |
+| Section 14 failure table | occlusion → UNKNOWN; camera moved → calibration invalid; no scale → no units; crossing partly outside frame → never CLEAR; (future sign: ESP32 disconnect → dashboard continues; app crash → firmware timeout to SYSTEM NOT CONNECTED) |

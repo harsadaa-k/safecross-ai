@@ -1,4 +1,8 @@
-# Parts and indicative costs (optional hardware, Section 11.1)
+# Parts and indicative costs (future work, Section 11.1)
+
+**The submitted prototype is software-only and needs no extra parts (cost ₹0 beyond a laptop).**
+The warning is shown on the on-screen virtual rider sign. The list below is the planned
+tabletop ESP32 sign, kept as future work. It was not built for this submission.
 
 Prices are **approximate Indian retail prices for hobby components (late 2026)**. Check them with
 your supplier before you submit. The laptop and USB camera are assumed to already belong to the team.
@@ -13,7 +17,7 @@ your supplier before you submit. The laptop and USB camera are assumed to alread
 | Breadboard (400/830 tie-point) | 1 | Assembly | 60-120 |
 | Jumper wires (M-M, M-F) | 1 set | Wiring | 60-100 |
 | Micro-USB / USB-C data cable | 1 | Power and serial | 80-150 |
-| **Total (optional hardware)** | | | **≈ 750-1,300** |
+| **Total (future tabletop sign)** | | | **≈ 750-1,300** |
 | USB webcam 1080p (only if live camera input is needed) | 1 | FR-01 live source | 1,000-2,500 |
 
 ## Not part of the prototype (future deployment, Section 11.4)

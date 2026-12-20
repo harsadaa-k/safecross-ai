@@ -1,6 +1,6 @@
 """Setup (FR-04, FR-14): crossing zones and calibration for the camera view.
 
-Risk parameters, detector and serial defaults are edited in config/*.yaml (FR-14 allows
+Risk parameters and detector defaults are edited in config/*.yaml (FR-14 allows
 "configuration file or UI"); this page holds only what must be fitted to each camera view.
 """
 import copy
@@ -137,4 +137,5 @@ with tab_c:
         get_config(reload=True)
         st.rerun()
 
-st.caption("Risk thresholds, detector and serial defaults: config/risk_parameters.yaml and config/settings.yaml.")
+st.caption("Risk thresholds and detector defaults: config/risk_parameters.yaml and config/settings.yaml. "
+           "Output: on-screen virtual rider sign (Monitor page). A physical roadside display is future work.")

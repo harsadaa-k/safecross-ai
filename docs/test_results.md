@@ -72,12 +72,12 @@ Notes:
 | T-08 S2 crossing | PASS | ADVANCE_CAUTION > CROSSING_OCCUPIED > CLEAR > IDLE; no pedestrian instruction shown |
 | T-09 S3 speeding | PASS | SPEED_CAUTION > CLEAR > IDLE |
 | T-10 calibration disabled | PASS | 0 numeric speed/distance values out of 303 estimates |
-| T-11 ESP32 disconnected | PASS (software) | `tests/test_serial_protocol.py`; headless run with a missing port continues and reports 'hardware disconnected'. Physical test pending. |
+| T-11 ESP32 disconnected | N/A (hardware deferred) | Prototype is software-only. Future-work adapter: `tests/test_serial_protocol.py` passes; a missing port does not stop the run. |
 | T-12 low light / occlusion / rain | PARTIAL | simulated occlusion handled (above); real adverse-condition footage not yet tested |
 
 ## Not yet measured (to be completed by the team)
 
 - T-02 precision/recall of person/motorcycle detection on labelled *real* footage of the target crossing.
 - T-06 speed error against a real reference (e.g. radar gun or timed marks) on a calibrated real clip.
-- T-11 physical ESP32 disconnect test (software side is covered by `tests/test_serial_protocol.py`).
+- T-11 physical ESP32 test, once the future-work roadside sign is built.
 - T-12 low light / rain / occlusion on real footage.

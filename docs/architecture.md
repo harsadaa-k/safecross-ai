@@ -27,9 +27,11 @@ VIDEO SOURCE (file / USB camera)                      safecross/video/source.py,
                       |
           +-----------+-----------+
           v                       v
- [Dashboard / event log]    [Hardware adapter]        app/*, safecross/logging/event_logger.py
-                                  v                   safecross/hardware/protocol.py, serial_client.py
-                         [ESP32 display unit]         firmware/esp32_safecross/esp32_safecross.ino
+ [Dashboard / event log]   [Virtual rider sign]       app/*, safecross/logging/event_logger.py,
+                                                      app/components/virtual_sign.py
+
+ Future work (designed, not built, off by default):
+   [Hardware adapter] -> [ESP32 roadside sign]        safecross/hardware/*, firmware/esp32_safecross/
 ```
 
 `safecross/pipeline.py` (`SafeCrossPipeline.process`) runs one frame through these modules in
@@ -86,8 +88,11 @@ Defined as dataclasses in `safecross/types.py`:
 5. **Never claim clearance without evidence.** A track lost inside the crossing gives UNKNOWN for
    `occlusion_hold_s`. A crossing polygon outside the frame, or a detector failure, gives UNKNOWN.
    A camera move invalidates the calibration.
-6. **Thin hardware layer.** The ESP32 only mirrors codes. The PC sends on change plus a 2 s
-   heartbeat, and the firmware falls back to "SYSTEM NOT CONNECTED" after 5 s of silence.
+6. **Display only mirrors the decision.** The on-screen virtual rider sign shows the short sign
+   text, one lamp (red = HIGH, blinking; amber = MEDIUM, blinking when UNCERTAIN; blue =
+   monitoring/clear; never green) and an alert tone for CROSSING_OCCUPIED. It makes no decisions.
+   The future-work ESP32 sign follows the same rule: the PC sends on change plus a 2 s heartbeat,
+   and the firmware falls back to "SYSTEM NOT CONNECTED" after 5 s of silence.
 7. **Operator overrides do not touch the documented defaults.** The Setup page writes
    `config/*.local.yaml`, `config/crossing_zones.json` and `config/calibration.json`. All of them
    are git-ignored and merged over the defaults at load time.

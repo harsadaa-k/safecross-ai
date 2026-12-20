@@ -1,4 +1,7 @@
-# ESP32 warning display (optional, Section 11)
+# ESP32 warning display (future work, Section 11)
+
+> **Status: designed, not built.** The submitted prototype is software-only and shows the same
+> warning on the on-screen virtual rider sign (`app/components/virtual_sign.py`).
 
 A tabletop demonstration unit that **mirrors** the warning chosen by the laptop
 application. It does not detect anything or decide risk on its own. A 0.96"/1.3"

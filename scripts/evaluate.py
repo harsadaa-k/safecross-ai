@@ -298,13 +298,13 @@ def write_markdown(res, path):
         f"| T-08 S2 crossing | {pf(by['s2_pedestrian_crossing']['passed'])} | {' > '.join(by['s2_pedestrian_crossing']['warning_sequence'])}; no pedestrian instruction shown |",
         f"| T-09 S3 speeding | {pf(by['s3_speeding_empty']['passed'])} | {' > '.join(by['s3_speeding_empty']['warning_sequence'])} |",
         f"| T-10 calibration disabled | {pf(rb['T-10_uncalibrated']['passed'])} | 0 numeric speed/distance values out of {rb['T-10_uncalibrated']['vehicle_estimates']} estimates |",
-        "| T-11 ESP32 disconnected | PASS (software) | `tests/test_serial_protocol.py`; headless run with a missing port continues and reports 'hardware disconnected'. Physical test pending. |",
+        "| T-11 ESP32 disconnected | N/A (hardware deferred) | Prototype is software-only. Future-work adapter: `tests/test_serial_protocol.py` passes; a missing port does not stop the run. |",
         "| T-12 low light / occlusion / rain | PARTIAL | simulated occlusion handled (above); real adverse-condition footage not yet tested |",
     ]
     L += ["", "## Not yet measured (to be completed by the team)", "",
           "- T-02 precision/recall of person/motorcycle detection on labelled *real* footage of the target crossing.",
           "- T-06 speed error against a real reference (e.g. radar gun or timed marks) on a calibrated real clip.",
-          "- T-11 physical ESP32 disconnect test (software side is covered by `tests/test_serial_protocol.py`).",
+          "- T-11 physical ESP32 test, once the future-work roadside sign is built.",
           "- T-12 low light / rain / occlusion on real footage.", ""]
     Path(path).write_text("\n".join(L), encoding="utf-8")
 
